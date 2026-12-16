@@ -319,29 +319,47 @@ function autoResizeChatInput() {
   el.style.height = Math.min(el.scrollHeight, 140) + "px";
 }
 
-async function clearLessonChat() {
-  if (typeof state !== "undefined" && state.chat.busy) return;
+function clearChatView() {
+  state.chat.messages = [];
+  renderChatEmpty();
+}
 
-  const button = document.getElementById("clearChatBtn");
+function clearLessonChat() {
+  if (typeof state !== "undefined" && state.chat.busy) return;
+  if (!window.confirm("Clear the chat from this page? Saved chat history will remain.")) return;
+
+  clearChatView();
+  if (typeof showToast === "function") {
+    showToast("Chat cleared from this page. Saved history remains.", "info");
+  }
+}
+
+async function deleteLessonChat() {
+  if (typeof state !== "undefined" && state.chat.busy) return;
+  if (!window.confirm("Delete this lesson's saved chat history? This cannot be undone.")) return;
+
+  const button = document.getElementById("deleteChatBtn");
   if (button) button.disabled = true;
+  const hasSavedChat = state.sessionId && !state.isDemo;
   try {
-    if (state.sessionId && !state.isDemo) {
+    if (hasSavedChat) {
       const response = await window.authenticatedFetch(
         `${state.apiBase}/lesson/${encodeURIComponent(state.sessionId)}/chat`,
         { method: "DELETE" }
       );
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.detail || "Could not clear this lesson's chat.");
+        throw new Error(data.detail || "Could not delete this lesson's chat history.");
       }
     }
 
-    state.chat.messages = [];
-    renderChatEmpty();
-    if (typeof showToast === "function") showToast("Chat cleared.", "info");
+    clearChatView();
+    if (typeof showToast === "function") {
+      showToast(hasSavedChat ? "Chat history deleted." : "Chat cleared from this page.", "info");
+    }
   } catch (error) {
     if (typeof showToast === "function") {
-      showToast(error.message || "Could not clear this lesson's chat.", "error");
+      showToast(error.message || "Could not delete this lesson's chat history.", "error");
     }
   } finally {
     if (button) button.disabled = false;
@@ -382,6 +400,11 @@ function initChat() {
     // 1. Clear Chat Button
     if (e.target.closest("#clearChatBtn")) {
       clearLessonChat();
+      return;
+    }
+
+    if (e.target.closest("#deleteChatBtn")) {
+      deleteLessonChat();
       return;
     }
 

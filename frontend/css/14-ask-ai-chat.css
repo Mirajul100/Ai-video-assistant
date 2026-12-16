@@ -167,10 +167,10 @@
 
 @media (max-width: 640px) {
   .chat-shell { height: calc(100dvh - var(--topbar-h) - 72px); min-height: 420px; }
-  .chat-shell__header { align-items: flex-start; padding: 16px; }
+  .chat-shell__header { align-items: flex-start; flex-wrap: wrap; padding: 16px; }
   .chat-shell__header p { max-width: 230px; font-size: 12px; }
   .chat-shell__header .btn { padding: 8px; font-size: 12px; }
-  .chat-shell__tools { gap: 6px; }
+  .chat-shell__tools { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .chat-grounding { display: none; }
   .chat-messages { gap: 20px; padding: 20px 16px; }
   .chat-empty { font-size: 13px; }

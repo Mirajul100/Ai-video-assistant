@@ -19,5 +19,6 @@
 @import url("19-responsive-breakpoints.css");
 @import url("20-document-process.css");
 @import url("21-auth.css");
-@import url("22-saas-polish.css");
+@import url("22-saas-polish.css?v=2");
 @import url("23-theme-transition.css");
+@import url("24-responsive-loading.css");

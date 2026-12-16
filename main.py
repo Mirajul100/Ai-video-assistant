@@ -13,12 +13,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from langchain_core.documents import Document
 
 from utils.adio_processing import YouTubeDownloadError, process_audio_input
 from utils.pdf_upload import InvalidDocumentError, SUPPORTED_DOCUMENT_EXTENSIONS, load_any_document
-from core.transcribe_gemini import transcribe_chunks, combine_transcript_text
+from core.transcribe_gemini import (
+    combine_transcript_text,
+    normalize_transcription_language,
+    transcribe_chunks,
+)
 from core.summerize import generate_lesson_materials
 from core.reg_engine import (
     build_reg_chain,
@@ -161,7 +165,12 @@ if FRONTEND_DIR.exists():
 
 class ProcessRequest(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
-    language: str = "english"
+    language: str = Field(default="english", min_length=1, max_length=50)
+
+    @field_validator("language")
+    @classmethod
+    def validate_language(cls, value: str) -> str:
+        return normalize_transcription_language(value)
 
 class ProcessResponse(BaseModel):
     success: bool
@@ -298,7 +307,13 @@ async def process_video(payload: ProcessRequest, user_id: str = Depends(get_curr
         if not chunks:
             raise RuntimeError("No audio chunks generated.")
 
-        docs = normalize_documents(await asyncio.to_thread(transcribe_chunks, chunks))
+        docs = normalize_documents(
+            await asyncio.to_thread(
+                transcribe_chunks,
+                chunks,
+                language=payload.language,
+            )
+        )
         if not docs:
             raise RuntimeError("No transcript generated.")
 

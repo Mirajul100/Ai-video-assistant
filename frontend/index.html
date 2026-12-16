@@ -30,7 +30,7 @@
     document.documentElement.dataset.theme = "system";
   }
 </script>
-<link rel="stylesheet" href="/static/css/style.css" />
+<link rel="stylesheet" href="/static/css/style.css?v=2" />
 </head>
 <body>
 
@@ -403,7 +403,7 @@
           <button class="btn btn--primary" data-view="upload">Add content</button>
         </div>
 
-        <div id="transcriptSkeleton" hidden>
+        <div id="transcriptSkeleton" class="result-skeleton" hidden role="status" aria-label="Loading transcript">
           <div class="skeleton skeleton--line w-40"></div>
           <div class="skeleton skeleton--block"></div>
         </div>
@@ -430,7 +430,7 @@
           <button class="btn btn--primary"  data-view="upload">Add content</button>
         </div>
 
-        <div id="summarySkeleton" hidden>
+        <div id="summarySkeleton" class="result-skeleton" hidden role="status" aria-label="Loading summary">
           <div class="skeleton skeleton--line w-30"></div>
           <div class="skeleton skeleton--line w-100"></div>
           <div class="skeleton skeleton--line w-90"></div>
@@ -458,7 +458,7 @@
           <button class="btn btn--primary" data-view="upload">Add content</button>
         </div>
 
-        <div class="keypoints-grid" id="keypointsSkeleton" hidden>
+        <div class="keypoints-grid result-skeleton" id="keypointsSkeleton" hidden role="status" aria-label="Loading key points">
           <div class="skeleton skeleton--card"></div>
           <div class="skeleton skeleton--card"></div>
           <div class="skeleton skeleton--card"></div>
@@ -476,7 +476,7 @@
           <button class="btn btn--primary" data-view="upload">Add content</button>
         </div>
 
-        <div id="questionsSkeleton" hidden>
+        <div id="questionsSkeleton" class="result-skeleton" hidden role="status" aria-label="Loading questions">
           <div class="skeleton skeleton--line w-100"></div>
           <div class="skeleton skeleton--line w-90"></div>
           <div class="skeleton skeleton--line w-80"></div>
@@ -500,7 +500,8 @@
             </div>
             <div class="chat-shell__tools">
               <span class="chat-grounding"><i aria-hidden="true"></i> Grounded in this lesson</span>
-              <button class="btn btn--ghost" id="clearChatBtn">{{icon:trash}} Clear chat</button>
+              <button type="button" class="btn btn--ghost" id="clearChatBtn">{{icon:trash}} Clear chat</button>
+              <button type="button" class="btn btn--danger-outline" id="deleteChatBtn">{{icon:trash}} Delete chat</button>
             </div>
           </div>
 
@@ -618,10 +619,10 @@
 <script src="/static/js/02-config-state.js"></script>
 <script src="/static/js/03-utilities.js?v=3"></script>
 <script src="/static/js/04-toasts-notifications.js"></script>
-<script src="/static/js/05-navigation.js"></script>
+<script src="/static/js/05-navigation.js?v=2"></script>
 <script src="/static/js/06-dropdowns.js"></script>
 <script src="/static/js/07-youtube-url-input.js?v=2"></script>
-<script src="/static/js/08-processing-pipeline.js?v=2"></script>
+<script src="/static/js/08-processing-pipeline.js?v=3"></script>
 <script src="/static/js/09-rendering-results.js"></script>
 <script src="/static/js/10-transcript-search.js"></script>
 <script src="/static/js/11-ask-ai-chat.js"></script>

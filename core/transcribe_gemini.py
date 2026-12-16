@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import threading
 import time
 import wave
@@ -19,9 +20,28 @@ _client_lock = threading.Lock()
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL2", "").strip() or "gemini-3.5-flash-lite"
 
-PROMPT = """Transcribe this audio.
-If the audio is not English, translate it to English.
-Return only the English transcript without any additional commentary."""
+
+def normalize_transcription_language(language: str) -> str:
+    language = language.strip()
+    if (
+        not language
+        or len(language) > 50
+        or not re.fullmatch(
+            r"[^\W\d_]+(?:[ '-][^\W\d_]+)*(?: \([^\W\d_]+(?:[ '-][^\W\d_]+)*\))?",
+            language,
+            re.UNICODE,
+        )
+        or not any(character.isalpha() for character in language)
+    ):
+        raise ValueError("Language must be a name such as English or Spanish.")
+    return language
+
+
+def build_transcription_prompt(language: str = "english") -> str:
+    language = normalize_transcription_language(language)
+    return f"""Transcribe this audio.
+If the audio is not in {language}, translate it to {language}.
+Return only the {language} transcript without any additional commentary."""
 
 
 def get_gemini_client():
@@ -79,12 +99,14 @@ def combine_audio_chunks(
 def transcribe_single_chunk(
     chunk_path: str,
     chunk_index: int,
-    max_retries: int = 5
+    max_retries: int = 5,
+    language: str = "english",
 ) -> Optional[Document]:
     """
     Upload and transcribe a single audio chunk.
     """
 
+    prompt = build_transcription_prompt(language)
     gemini_client = get_gemini_client()
     uploaded_file = None
 
@@ -123,7 +145,7 @@ def transcribe_single_chunk(
             response = gemini_client.models.generate_content(
                 model=GEMINI_MODEL,
                 contents=[
-                    PROMPT,
+                    prompt,
                     uploaded_file
                 ]
             )
@@ -210,7 +232,8 @@ def transcribe_single_chunk(
 def transcribe_chunks_parallel(
     chunk_paths: List[str],
     max_workers: int = 3,
-    max_retries: int = 5
+    max_retries: int = 5,
+    language: str = "english",
 ) -> List[Document]:
     """
     Transcribe audio chunks in parallel.
@@ -233,7 +256,8 @@ def transcribe_chunks_parallel(
                 transcribe_single_chunk,
                 path,
                 index,
-                max_retries
+                max_retries,
+                language,
             ): index
             for index, path in enumerate(chunk_paths)
         }
@@ -304,7 +328,8 @@ def transcribe_chunks_parallel(
 def transcribe_chunks_batch(
     chunk_paths: List[str],
     batch_size: int = 5,
-    max_retries: int = 5
+    max_retries: int = 5,
+    language: str = "english",
 ) -> List[Document]:
     """
     Combine multiple chunks into batches and transcribe
@@ -345,7 +370,8 @@ def transcribe_chunks_batch(
             doc = transcribe_single_chunk(
                 batch[0],
                 i,
-                max_retries
+                max_retries,
+                language,
             )
 
             if doc:
@@ -362,7 +388,8 @@ def transcribe_chunks_batch(
                     doc = transcribe_single_chunk(
                         combined_path,
                         i,
-                        max_retries
+                        max_retries,
+                        language,
                     )
                     if doc:
                         doc.metadata["batch"] = batch_num
@@ -400,7 +427,8 @@ def transcribe_chunks_batch(
 def transcribe_chunks(
     chunk_paths: List[str],
     max_retries: int = 2,
-    mode: str = "smart"
+    mode: str = "smart",
+    language: str = "english",
 ) -> List[Document]:
     """
     Main transcription function.
@@ -417,6 +445,7 @@ def transcribe_chunks(
         )
     if max_retries < 1:
         raise ValueError("max_retries must be at least 1.")
+    language = normalize_transcription_language(language)
 
     num_chunks = len(chunk_paths)
 
@@ -436,14 +465,16 @@ def transcribe_chunks(
 
         return transcribe_chunks_parallel(
             chunk_paths,
-            max_retries=max_retries
+            max_retries=max_retries,
+            language=language,
         )
 
     if mode == "batch":
 
         return transcribe_chunks_batch(
             chunk_paths,
-            max_retries=max_retries
+            max_retries=max_retries,
+            language=language,
         )
 
     raise ValueError(
@@ -548,7 +579,7 @@ def transcribe_chunks_with_cache(
     **kwargs
 ) -> List[Document]:
     """
-    Transcribe only chunks that are not already cached.
+    Transcribe only uncached chunks, individually so each result maps to its cache key.
     """
 
     if cache is None:
@@ -557,10 +588,15 @@ def transcribe_chunks_with_cache(
     documents = []
     chunks_to_process = []
     chunk_indices = []
+    language = normalize_transcription_language(kwargs.get("language", "english"))
 
     for index, path in enumerate(chunk_paths):
-
-        cached_text = cache.get(path)
+        cache_key = (
+            path
+            if language.casefold() == "english"
+            else f"{language.casefold()}::{path}"
+        )
+        cached_text = cache.get(cache_key)
 
         if cached_text:
 
@@ -581,11 +617,10 @@ def transcribe_chunks_with_cache(
             chunk_indices.append(index)
 
     if chunks_to_process:
-
-        new_documents = transcribe_chunks(
-            chunks_to_process,
-            **kwargs
-        )
+        options = dict(kwargs)
+        options["mode"] = "parallel"
+        options["language"] = language
+        new_documents = transcribe_chunks(chunks_to_process, **options)
 
         documents_by_source = {
             doc.metadata.get("source"): doc
@@ -600,7 +635,11 @@ def transcribe_chunks_with_cache(
             )
 
             cache.set(
-                doc.metadata["source"],
+                (
+                    doc.metadata["source"]
+                    if language.casefold() == "english"
+                    else f"{language.casefold()}::{doc.metadata['source']}"
+                ),
                 doc.page_content
             )
 

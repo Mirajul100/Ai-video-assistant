@@ -114,6 +114,9 @@
       state.processing.active = false;
 
       applyLessonData(data, url);
+      if (typeof window.setResultLoadingState === "function") {
+        window.setResultLoadingState(false);
+      }
       updateSidebarChip("ready", state.lesson.title);
       pushNotification(`"${state.lesson.title}" is ready to explore.`);
 

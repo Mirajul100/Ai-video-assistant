@@ -107,7 +107,7 @@ function initNavigation() {
     const brandToggle = e.target.closest("#sidebarBrandToggle");
     if (brandToggle) {
       const sidebar = document.querySelector("#sidebar");
-      if (sidebar && window.matchMedia("(min-width: 761px)").matches) {
+      if (sidebar && window.matchMedia("(min-width: 921px)").matches) {
         const collapsed = sidebar.classList.toggle("is-collapsed");
         brandToggle.setAttribute("aria-expanded", String(!collapsed));
         brandToggle.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");

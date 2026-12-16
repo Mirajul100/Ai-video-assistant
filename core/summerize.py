@@ -14,16 +14,29 @@ load_dotenv()
 
 
 MODEL = os.getenv("GEMINI_MODEL2", "").strip() or "gemini-3.5-flash-lite"
-FALLBACK_MODEL = os.getenv("GEMINI_MODEL1", "").strip()
+FALLBACK_MODEL = os.getenv("GEMINI_MODEL3", "").strip() or "gemini-3.1-flash-lite"
 API_KEY = os.getenv("GEMINI_API_KEY")
 MAX_RETRIES = int(os.getenv("GEMINI_MAX_RETRIES", "2"))
-MAX_OUTPUT_TOKENS = int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "2048"))
+MAX_OUTPUT_TOKENS = int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "10000"))
 logger = logging.getLogger(__name__)
 
 
 class LessonKeyPoint(BaseModel):
     title: str = Field(description="A short name for one key idea")
     description: str = Field(description="A concise explanation supported by the source")
+
+
+def _normalize_questions(value):
+    if not isinstance(value, list):
+        return value
+
+    questions = []
+    for item in value:
+        if isinstance(item, dict):
+            item = item.get("question") or item.get("text") or item.get("q")
+        if item is not None and str(item).strip():
+            questions.append(str(item).strip())
+    return questions
 
 
 class LessonMaterials(BaseModel):
@@ -36,16 +49,19 @@ class LessonMaterials(BaseModel):
     @classmethod
     def normalize_questions(cls, value):
         """Accept question objects as well as strings returned by the model."""
-        if not isinstance(value, list):
-            return value
+        return _normalize_questions(value)
 
-        questions = []
-        for item in value:
-            if isinstance(item, dict):
-                item = item.get("question") or item.get("text") or item.get("q")
-            if item is not None and str(item).strip():
-                questions.append(str(item).strip())
-        return questions
+
+class LessonQuestions(BaseModel):
+    questions: list[str] = Field(
+        min_length=1,
+        description="At least one question that assesses understanding of the source",
+    )
+
+    @field_validator("questions", mode="before")
+    @classmethod
+    def normalize_questions(cls, value):
+        return _normalize_questions(value)
 
 
 @lru_cache(maxsize=2)
@@ -59,8 +75,29 @@ def get_llm(model: str = MODEL):
     )
 
 
+def generate_review_questions(transcript: str, llm) -> list[str]:
+    parser = PydanticOutputParser(pydantic_object=LessonQuestions)
+    prompt = ChatPromptTemplate.from_messages([
+        (
+            "system",
+            """Generate up to 10 useful review questions using only the source.
+Questions may test understanding of its facts and concepts; the source does not
+need to phrase them as questions. When the source contains usable information,
+return at least one question and do not invent facts.
+
+{format_instructions}""",
+        ),
+        ("human", "Source:\n{transcript}"),
+    ])
+    questions = (prompt | llm | parser).invoke({
+        "transcript": transcript.strip(),
+        "format_instructions": parser.get_format_instructions(),
+    })
+    return questions.questions
+
+
 def generate_lesson_materials(transcript: str) -> LessonMaterials:
-    """Generate all lesson outputs in one API call to conserve model quota.
+    """Generate lesson outputs together, retrying question generation if empty.
 
     Do not cache transcript inputs: long recordings would otherwise remain in
     process memory after their request has completed.
@@ -74,7 +111,7 @@ def generate_lesson_materials(transcript: str) -> LessonMaterials:
             "system",
             """You are an AI lesson assistant. Analyze the provided source and return a title, summary, key points, and review questions.
 
-Use only information from the source. Do not invent facts or add outside knowledge. Keep the summary concise but complete. Provide up to 8 distinct key points and up to 8 useful questions. If the source does not support an item, leave that list empty.
+Use only information from the source. Do not invent facts or add outside knowledge. Keep the summary concise and no longer than 500 words. Provide up to 10 distinct key points. Generate useful questions that test understanding of the source, even if it does not explicitly pose questions. Do not leave questions empty when the source contains usable information. Leave key_points empty only when the source does not support any.
 
 {format_instructions}""",
         ),
@@ -85,7 +122,8 @@ Use only information from the source. Do not invent facts or add outside knowled
         "format_instructions": parser.get_format_instructions(),
     }
     try:
-        return (prompt | get_llm() | parser).invoke(inputs)
+        llm = get_llm()
+        materials = (prompt | llm | parser).invoke(inputs)
     except Exception as error:
         message = str(error).upper()
         temporarily_unavailable = any(
@@ -100,7 +138,16 @@ Use only information from the source. Do not invent facts or add outside knowled
             MODEL,
             FALLBACK_MODEL,
         )
-        return (prompt | get_llm(FALLBACK_MODEL) | parser).invoke(inputs)
+        llm = get_llm(FALLBACK_MODEL)
+        materials = (prompt | llm | parser).invoke(inputs)
+
+    if not materials.questions:
+        logger.warning(
+            "Lesson generation returned no review questions; retrying question generation."
+        )
+        materials.questions = generate_review_questions(transcript, llm)
+
+    return materials
 
 
 @lru_cache(maxsize=4)
@@ -135,6 +182,7 @@ Rules:
 - Keep important examples.
 - Remove repetition.
 - Use simple English.
+- Keep the summary concise and no longer than 500 words.
 - Be concise but complete.
 """
         ),
@@ -179,7 +227,7 @@ def summarize_large_transcript(llm, transcript: str) -> str:
             - Keep important facts, concepts, and explanations.
             - Remove repetition.
             - Use simple English.
-            - Keep the summary concise.
+            - Keep the summary concise and no longer than 500 words.
             """
                     ),
                     (
@@ -235,6 +283,7 @@ def summarize_large_transcript(llm, transcript: str) -> str:
             - Combine related ideas.
             - Keep important facts and explanations.
             - Use simple English.
+            - Keep the final summary concise and no longer than 500 words.
             - Make the final summary clear and well organized.
             """
                     ),

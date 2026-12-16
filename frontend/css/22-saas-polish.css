@@ -275,7 +275,7 @@ body {
   --dropdown-bg: #191d27;
 }
 
-@media (min-width: 761px) {
+@media (min-width: 921px) {
   .sidebar.is-collapsed {
     width: 68px;
     padding-inline: 10px;
@@ -555,7 +555,7 @@ h1, h2, h3, h4 { font-weight: 500; letter-spacing: 0; }
 
 @media (max-width: 1080px) {
   .main-content { padding: 28px 28px 56px; }
-  .hero { grid-template-columns: 1fr 1fr; gap: 32px; }
+  .hero { grid-template-columns: minmax(0, .92fr) minmax(280px, 1.08fr); gap: 32px; }
   .hero__visual { order: initial; max-width: none; margin: 0; }
 }
 @media (max-width: 760px) {

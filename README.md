@@ -219,8 +219,10 @@ fails; check the backend log for the detailed server-side exception.
   database, and key files from the build context. Inject secrets at runtime.
 - AI and YouTube features depend on third-party services, network access, valid
   API credentials, model availability, and applicable service quotas.
-- The `/process` request includes a `language` field, but transcription currently
-  asks Gemini to translate non-English audio into English; the request language
-  is not yet used to select an output language.
+- The `/process` request's `language` field selects the transcript output
+  language. Generated lesson materials and Q&A do not have a separate language
+  setting.
 - The optional transcription cache helper is not wired into the main processing
   endpoint.
+
+[![Architecture diagram of mirajul100/ai-video-assistant](https://gitdiagram.com/mirajul100/ai-video-assistant/diagram.png)](https://gitdiagram.com/mirajul100/ai-video-assistant?utm_source=readme&utm_medium=picture)
