@@ -40,11 +40,11 @@ MISTRAL_MODEL = (
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY", "").strip()
 
-MAX_RETRIES = int(os.getenv("GEMINI_MAX_RETRIES", "4"))
+MAX_RETRIES = int(os.getenv("GEMINI_MAX_RETRIES", "2"))
 MAX_OUTPUT_TOKENS = int(
     os.getenv("GEMINI_CHAT_MAX_OUTPUT_TOKENS", "10000")
 )
-TIMEOUT = int(os.getenv("LLM_TIMEOUT", "60"))
+TIMEOUT = int(os.getenv("LLM_TIMEOUT", "30"))
 
 FALLBACK_PROVIDER1 = os.getenv(
     "CHAT_FALLBACK_PROVIDER1", "gemini"
