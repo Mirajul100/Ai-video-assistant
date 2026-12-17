@@ -1,0 +1,37 @@
+# Environment variables
+.env
+.env.*
+
+# Virtual environment
+.venv/
+venv/
+
+# Downloads / generated files
+downloads/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+vector_db/
+lumen.db
+local_auth.db
+transcription_cache.json
+youtube_cookies.txt
+lumen-new.pem
+lumen-new.pub
+
+.agents/
+.claude/
+skills-lock.json

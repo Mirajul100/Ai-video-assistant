@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lumen</title>
+<meta name="description" content="Paste a YouTube lesson link or upload a document to get a transcript, summary, key points, and interactive Q&A." />
+<link rel="icon" type="image/svg+xml" href="static/image/Lumen_ai.svg">
+<link rel="icon" type="image/png" href="/static/image/Lumen_ai.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- Google Sign-In Script -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<!-- NEW: MathJax Configuration for LaTeX rendering -->
+<script>
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      displayMath: [['$$', '$$'], ['\\[', '\\]']]
+    }
+  };
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+<script>
+  try {
+    const savedTheme = localStorage.getItem("lumen_theme");
+    document.documentElement.dataset.theme = ["system", "light", "dark"].includes(savedTheme) ? savedTheme : "system";
+  } catch (_) {
+    document.documentElement.dataset.theme = "system";
+  }
+</script>
+<link rel="stylesheet" href="/static/css/style.css?v=2" />
+</head>
+<body>
+
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<!-- Mobile sidebar backdrop -->
+<div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+<div class="app-shell">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <div class="sidebar__brand">
+      <button class="sidebar__brand-toggle" id="sidebarBrandToggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#brandGrad)"/>
+          <rect x="8" y="17" width="3.2" height="8" rx="1.6" fill="#0B0E14"/>
+          <rect x="14.4" y="10" width="3.2" height="15" rx="1.6" fill="#0B0E14"/>
+          <rect x="20.8" y="14" width="3.2" height="11" rx="1.6" fill="#0B0E14"/>
+          <defs>
+            <linearGradient id="brandGrad" x1="1" y1="1" x2="31" y2="31" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#F0B65C"/>
+              <stop offset="1" stop-color="#E8A23C"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </span>
+      <span class="brand-name">Lumen<span class="brand-name__accent">.ai</span></span>
+      </button>
+    </div>
+
+    <nav class="sidebar__nav" aria-label="Primary">
+      <ul class="nav-list" role="list">
+        <li><button class="nav-item is-active" data-view="dashboard" aria-current="page">
+          <span class="nav-item__icon">{{icon:grid}}</span><span class="nav-item__label">Dashboard</span>
+        </button></li>
+        <li><button class="nav-item" data-view="upload">
+          <span class="nav-item__icon">{{icon:pdfvideo}}</span><span class="nav-item__label">Add Video/Document</span>
+        </button></li>
+        <li><button class="nav-item" data-view="transcript">
+          <span class="nav-item__icon">{{icon:doc}}</span><span class="nav-item__label">Transcript</span>
+        </button></li>
+        <li><button class="nav-item" data-view="summary">
+          <span class="nav-item__icon">{{icon:layers}}</span><span class="nav-item__label">Summary</span>
+        </button></li>
+        <li><button class="nav-item" data-view="keypoints">
+          <span class="nav-item__icon">{{icon:star}}</span><span class="nav-item__label">Key Points</span>
+        </button></li>
+        <li><button class="nav-item" data-view="questions">
+          <span class="nav-item__icon">{{icon:question}}</span><span class="nav-item__label">Questions</span>
+        </button></li>
+        <li><button class="nav-item" data-view="ask-ai">
+          <span class="nav-item__icon">{{icon:chat}}</span><span class="nav-item__label">Ask AI</span>
+          <span class="nav-item__dot" id="chatUnreadDot" hidden></span>
+        </button></li>
+        <li><button class="nav-item" data-view="settings">
+          <span class="nav-item__icon">{{icon:gear}}</span><span class="nav-item__label">Settings</span>
+        </button></li>
+      </ul>
+    </nav>
+
+    <!-- FIX: Active Lesson Chip -->
+    <div class="sidebar__current" id="sidebarLessonChip" hidden>
+      <div class="lesson-chip">
+        <span class="lesson-chip__dot" id="sidebarStatusDot"></span>
+        <span class="lesson-chip__name" id="sidebarLessonName">Lesson title</span>
+      </div>
+    </div>
+
+    <!-- NEW: Sidebar History -->
+    <div class="sidebar__history">
+      <h3 class="sidebar__heading">Recent Lessons</h3>
+      <ul class="nav-list" id="sidebarHistoryList">
+        <li><button type="button" class="nav-item nav-item--history" aria-label="Log in to save history"><span class="nav-item__icon">{{icon:login}}</span><span class="nav-item__label" id="sidebarHistoryLabel">Log in to save history</span></button></li>
+      </ul>
+    </div>
+
+  </aside>
+
+  <!-- ============ MAIN COLUMN ============ -->
+  <div class="main-column">
+
+    <!-- ============ TOPBAR ============ -->
+    <header class="topbar">
+      <div class="topbar__left">
+        <button class="icon-btn topbar__menu-btn" id="menuToggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
+          {{icon:menu}}
+        </button>
+        <h1 class="topbar__title" id="topbarTitle">Dashboard</h1>
+      </div>
+      <div class="topbar__right">
+        <div class="topbar__theme" role="group" aria-label="Color theme">
+          <button type="button" class="theme-switcher__option" data-theme-choice="system" aria-pressed="true"><span class="theme-switcher__icon" aria-hidden="true">{{icon:system}}</span></button>
+          <button type="button" class="theme-switcher__option" data-theme-choice="light" aria-pressed="false"><span class="theme-switcher__icon" aria-hidden="true">{{icon:light}}</span></button>
+          <button type="button" class="theme-switcher__option" data-theme-choice="dark" aria-pressed="false"><span class="theme-switcher__icon" aria-hidden="true">{{icon:dark}}</span></button>
+        </div>
+        <div class="topbar__action-wrap">
+          <button class="icon-btn" id="searchBtn" aria-label="Search transcript">{{icon:search}}</button>
+        </div>
+        <div class="topbar__action-wrap">
+          <button class="icon-btn" id="notifBtn" aria-haspopup="true" aria-expanded="false" aria-label="Notifications">
+            {{icon:bell}}
+            <span class="icon-btn__badge" id="notifBadge" hidden>0</span>
+          </button>
+          <div class="dropdown-panel" id="notifPanel" role="menu" hidden>
+            <div class="dropdown-panel__header">
+              <span>Notifications</span>
+              <button class="text-link" id="clearNotifsBtn">Clear all</button>
+            </div>
+            <ul class="notif-list" id="notifList">
+              <li class="notif-empty">You're all caught up.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="topbar__action-wrap">
+          <button class="profile-btn" id="profileBtn" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
+            <span class="avatar">@</span>
+          </button>
+          <div class="dropdown-panel dropdown-panel--profile" id="profilePanel" role="menu" hidden>
+            <div class="dropdown-panel__profile">
+              <span class="avatar avatar--lg">@</span>
+              <div>
+                <p class="dropdown-panel__name">Guest Account</p>
+                <p class="dropdown-panel__role">Log in to save history</p>
+              </div>
+            </div>
+            <button class="dropdown-item" data-view="settings" role="menuitem">{{icon:gear}} Settings</button>
+            <button class="dropdown-item" id="signOutBtn" role="menuitem">{{icon:logout}} Sign out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============ MAIN CONTENT ============ -->
+    <main class="main-content" id="main-content">
+
+      <!-- ===================== DASHBOARD ===================== -->
+      <section class="view is-active" id="view-dashboard" data-view="dashboard" aria-labelledby="topbarTitle">
+        <!-- Empty state: no lesson yet -->
+        <div id="dashboardEmptyState">
+          <div class="hero">
+            <div class="hero__copy">
+              <p class="hero__eyebrow">A clearer way to study</p>
+              <h2 class="hero__title">Turn lessons into notes you can use</h2>
+              <p class="hero__subtitle">Bring in a YouTube lesson or document. Lumen makes a transcript, a focused summary, key points, and answers grounded in the source.</p>
+              <div class="hero__actions">
+                <button class="btn btn--primary" id="heroAddVideoBtn" data-view="upload">{{icon:pdfvideo}} Add content</button>
+                <button class="btn-text hero__demo" id="heroDemoBtn">Try a sample lesson <span aria-hidden="true">→</span></button>
+              </div>
+
+            </div>
+            <div class="hero__visual" aria-hidden="true">
+              <div class="lesson-preview">
+                <div class="lesson-preview__top">
+                  <span class="lesson-preview__source">Lesson notes</span>
+                  <span class="lesson-preview__duration">Transcript · Summary · Key ideas</span>
+                </div>
+                <div class="lesson-preview__transcript">
+                  <span class="lesson-preview__time">04:18</span>
+                  <p>Good notes make the important ideas easier to find again.</p>
+                </div>
+                <div class="lesson-preview__rule"></div>
+                <p class="lesson-preview__label">Key idea</p>
+                <p class="lesson-preview__idea">Keep the source close. Build understanding from what the lesson actually says.</p>
+                <div class="lesson-preview__footer"><span></span> Grounded in the lesson</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pipeline-strip">
+            <div class="pipeline-card">
+              <span class="pipeline-card__icon">{{icon:doc}}</span>
+              <h3>Read the source</h3>
+              <p>Search the transcript or parsed document text.</p>
+            </div>
+            <div class="pipeline-card">
+              <span class="pipeline-card__icon">{{icon:layers}}</span>
+              <h3>Get the summary</h3>
+              <p>Review the main ideas from the lesson in one place.</p>
+            </div>
+            <div class="pipeline-card">
+              <span class="pipeline-card__icon">{{icon:star}}</span>
+              <h3>Review key points</h3>
+              <p>Return to the ideas worth remembering.</p>
+            </div>
+            <div class="pipeline-card">
+              <span class="pipeline-card__icon">{{icon:chat}}</span>
+              <h3>Ask about the lesson</h3>
+              <p>Get answers grounded in the source text.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Populated state: lesson ready -->
+        <div id="dashboardLessonState" hidden>
+          <div class="lesson-overview card">
+            <div class="lesson-overview__top">
+              <div class="lesson-overview__heading">
+                <img class="lesson-overview__thumb" id="overviewThumb" src="" alt="" />
+                <div>
+                  <p class="status-badge" id="lessonStatusBadge">Ready</p>
+                  <h2 class="lesson-overview__title" id="overviewTitle">Lesson title</h2>
+                </div>
+              </div>
+              <button class="btn btn--outline" id="newLessonBtn" data-view="upload">{{icon:pdfvideo}} Process another content</button>
+            </div>
+            <div class="stat-grid">
+              <div class="stat">
+                <span class="stat__label">Source</span>
+                <a class="stat__value stat__link" id="overviewSourceLink" href="#" target="_blank" rel="noopener noreferrer">
+                  <span id="overviewSourceLabel">Watch on YouTube</span><span aria-hidden="true">{{icon:external}}</span>
+                </a>
+              </div>
+              <div class="stat">
+                <span class="stat__label">Words transcribed</span>
+                <span class="stat__value" id="overviewWordCount">—</span>
+              </div>
+              <div class="stat">
+                <span class="stat__label">Key points</span>
+                <span class="stat__value" id="overviewKeypointCount">—</span>
+              </div>
+              <div class="stat">
+                <span class="stat__label">Processed</span>
+                <span class="stat__value" id="overviewProcessedAt">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="quicklink-grid">
+            <button class="quicklink-card" data-view="summary">
+              <span class="quicklink-card__icon">{{icon:layers}}</span>
+              <span class="quicklink-card__title">Summary</span>
+              <span class="quicklink-card__desc">Read the full lesson summary</span>
+            </button>
+            <button class="quicklink-card" data-view="keypoints">
+              <span class="quicklink-card__icon">{{icon:star}}</span>
+              <span class="quicklink-card__title">Key Points</span>
+              <span class="quicklink-card__desc" id="quicklinkKeypointsCount">The core ideas, organized</span>
+            </button>
+            <button class="quicklink-card" data-view="questions">
+              <span class="quicklink-card__icon">{{icon:question}}</span>
+              <span class="quicklink-card__title">Questions</span>
+              <span class="quicklink-card__desc" id="quicklinkQuestionsCount">Important questions to review</span>
+            </button>
+            <button class="quicklink-card" data-view="ask-ai">
+              <span class="quicklink-card__icon">{{icon:chat}}</span>
+              <span class="quicklink-card__title">Ask AI</span>
+              <span class="quicklink-card__desc">Chat with your lesson</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== ADD CONTENT ===================== -->
+      <section class="view" id="view-upload" data-view="upload" aria-labelledby="topbarTitle">
+
+        <!-- Mode Switcher Tabs -->
+        <div class="mode-tabs" role="tablist" aria-label="Upload method">
+          <button class="mode-tab is-active" id="tabYoutube" role="tab" aria-selected="true" aria-controls="panelYoutube">
+            <span class="mode-tab__icon">{{icon:video}}</span>
+            <span>YouTube Video</span>
+          </button>
+          <button class="mode-tab" id="tabDocument" role="tab" aria-selected="false" aria-controls="panelDocument">
+            <span class="mode-tab__icon">{{icon:doc}}</span>
+            <span>Upload Document</span>
+          </button>
+        </div>
+
+        <div id="uploadIdleState">
+          <!-- YOUTUBE PANEL -->
+          <div class="url-card card" id="panelYoutube" role="tabpanel" aria-labelledby="tabYoutube">
+            <h2>Add a YouTube lesson</h2>
+            <p class="url-card__desc">Paste a link to a YouTube video below to analyze the transcript and generate AI key points, summary, and Q&A.</p>
+
+            <div class="url-field">
+              <span class="url-field__icon">{{icon:video}}</span>
+              <input type="url" id="youtubeUrlInput" class="url-field__input" placeholder="https://www.youtube.com/watch?v=…" aria-label="YouTube video link" autocomplete="off" />
+              <button class="icon-btn icon-btn--sm" id="clearUrlBtn" aria-label="Clear link" hidden>{{icon:close}}</button>
+            </div>
+
+            <div class="video-thumb-preview" id="videoThumbPreview" hidden>
+              <img id="videoThumbImg" src="" alt="" />
+              <span class="video-thumb-preview__badge">{{icon:check}} Link looks good</span>
+            </div>
+
+            <div class="url-card__actions">
+              <button class="btn btn--primary" id="actionSummaryBtn" data-target-view="summary">{{icon:layers}} Process Video</button>
+              <button class="btn btn--secondary" id="actionKeypointsBtn" data-target-view="keypoints">{{icon:star}} Key Points</button>
+              <button class="btn btn--secondary" id="actionQuestionsBtn" data-target-view="questions">{{icon:question}} Questions</button>
+              <button class="btn btn--secondary" id="actionAskBtn" data-target-view="ask-ai">{{icon:chat}} Ask AI</button>
+            </div>
+          </div>
+
+          <!-- DOCUMENT PANEL -->
+          <div class="url-card card" id="panelDocument" role="tabpanel" aria-labelledby="tabDocument" hidden>
+            <h2>Upload a Document</h2>
+            <p class="url-card__desc">Upload a PDF, Word document, PowerPoint, or text file. Lumen will analyze the document content for instant summaries, key points, and AI Q&A.</p>
+
+            <div class="dropzone" id="documentDropzone" tabindex="0" role="button" aria-label="Upload document area">
+              <input type="file" id="documentFileInput" accept=".pdf,.docx,.txt,.pptx,.md" hidden />
+              <div class="dropzone__content" id="dropzonePrompt">
+                <span class="dropzone__icon">{{icon:doc}}</span>
+                <p class="dropzone__title">Drag & drop your file here, or <span class="dropzone__browse">browse</span></p>
+                <p class="dropzone__hint">Supports PDF, DOCX, TXT, PPTX, and MD (Up to 50MB)</p>
+              </div>
+              
+              <div class="dropzone__selected" id="dropzoneSelected" hidden>
+                <span class="dropzone__file-icon">{{icon:doc}}</span>
+                <div class="dropzone__file-info">
+                  <span class="dropzone__file-name" id="docFileName">filename.pdf</span>
+                  <span class="dropzone__file-size" id="docFileSize">0 MB</span>
+                </div>
+                <button type="button" class="icon-btn icon-btn--sm" id="removeDocFileBtn" aria-label="Remove file">{{icon:close}}</button>
+              </div>
+            </div>
+
+            <div class="url-card__actions">
+              <button class="btn btn--primary" id="processDocBtn" disabled>{{icon:layers}} Process Document</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="error-banner" id="uploadErrorBanner" hidden role="alert">
+          <span class="error-banner__icon">{{icon:alert}}</span>
+          <div>
+            <p class="error-banner__title">We couldn't process this request</p>
+            <p class="error-banner__message" id="uploadErrorMessage"></p>
+          </div>
+          <button class="icon-btn icon-btn--sm" id="dismissUploadError" aria-label="Dismiss">{{icon:close}}</button>
+        </div>
+
+        <div class="card processing-card" id="processingCard" hidden aria-live="polite">
+          <div class="processing-card__header">
+            <h2 id="processingCardTitle">Preparing your content</h2>
+            <span class="processing-card__percent" id="processingPercent">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <ol class="step-list" id="stepList">
+            <li class="step" data-step="1"><span class="step__marker">{{icon:check}}</span><span class="step__label" id="step1Label">Fetching content</span></li>
+            <li class="step" data-step="2"><span class="step__marker">{{icon:check}}</span><span class="step__label" id="step2Label">Extracting media</span></li>
+            <li class="step" data-step="3"><span class="step__marker">{{icon:check}}</span><span class="step__label" id="step3Label">Parsing & Transcribing</span></li>
+            <li class="step" data-step="4"><span class="step__marker">{{icon:check}}</span><span class="step__label">Generating summary</span></li>
+            <li class="step" data-step="5"><span class="step__marker">{{icon:check}}</span><span class="step__label">Extracting key points</span></li>
+            <li class="step" data-step="6"><span class="step__marker">{{icon:check}}</span><span class="step__label">Generating questions</span></li>
+            <li class="step" data-step="7"><span class="step__marker">{{icon:check}}</span><span class="step__label">Preparing AI assistant</span></li>
+          </ol>
+        </div>
+
+        <div class="card error-state" id="processingErrorCard" hidden>
+          <span class="error-state__icon">{{icon:alert}}</span>
+          <h2>Something went wrong while processing</h2>
+          <p id="processingErrorMessage">Please try again.</p>
+          <div class="error-state__actions">
+            <button class="btn btn--primary" id="retryProcessingBtn">Try again</button>
+            <button class="btn btn--outline" id="cancelProcessingBtn">Start over</button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ===================== TRANSCRIPT ===================== -->
+      <section class="view" id="view-transcript" data-view="transcript" aria-labelledby="topbarTitle">
+        <div class="empty-state" id="transcriptEmpty">
+          <span class="empty-state__icon">{{icon:doc}}</span>
+          <h2>No content yet</h2>
+          <p>Add a YouTube video or document to generate a full transcript and parsed text.</p>
+          <button class="btn btn--primary" data-view="upload">Add content</button>
+        </div>
+
+        <div id="transcriptSkeleton" class="result-skeleton" hidden role="status" aria-label="Loading transcript">
+          <div class="skeleton skeleton--line w-40"></div>
+          <div class="skeleton skeleton--block"></div>
+        </div>
+
+        <div class="card transcript-card" id="transcriptContent" hidden>
+          <div class="transcript-toolbar">
+            <div class="search-field">
+              <span class="search-field__icon">{{icon:search}}</span>
+              <input type="text" id="transcriptSearch" placeholder="Search the content" aria-label="Search content" />
+              <span class="search-field__count" id="transcriptMatchCount"></span>
+            </div>
+            <button class="btn btn--ghost" id="copyTranscriptBtn">{{icon:copy}} Copy content</button>
+          </div>
+          <div class="transcript-body" id="transcriptBody" tabindex="0"></div>
+        </div>
+      </section>
+
+      <!-- ===================== SUMMARY ===================== -->
+      <section class="view" id="view-summary" data-view="summary" aria-labelledby="topbarTitle">
+        <div class="empty-state" id="summaryEmpty">
+          <span class="empty-state__icon">{{icon:layers}}</span>
+          <h2>No summary yet</h2>
+          <p>Add content and Lumen will summarize it for you.</p>
+          <button class="btn btn--primary"  data-view="upload">Add content</button>
+        </div>
+
+        <div id="summarySkeleton" class="result-skeleton" hidden role="status" aria-label="Loading summary">
+          <div class="skeleton skeleton--line w-30"></div>
+          <div class="skeleton skeleton--line w-100"></div>
+          <div class="skeleton skeleton--line w-90"></div>
+          <div class="skeleton skeleton--line w-70"></div>
+        </div>
+
+        <div class="card summary-card" id="summaryContent" hidden>
+          <div class="summary-card__header">
+            <h2 id="summaryLessonTitle">Lesson summary</h2>
+            <div class="summary-card__actions">
+              <button class="btn btn--ghost" id="copySummaryBtn">{{icon:copy}} Copy</button>
+              <button class="btn btn--ghost" id="toggleSummaryBtn" aria-expanded="false">{{icon:chevron}} Expand</button>
+            </div>
+          </div>
+          <div class="summary-card__text" id="summaryText"></div>
+        </div>
+      </section>
+
+      <!-- ===================== KEY POINTS ===================== -->
+      <section class="view" id="view-keypoints" data-view="keypoints" aria-labelledby="topbarTitle">
+        <div class="empty-state" id="keypointsEmpty">
+          <span class="empty-state__icon">{{icon:star}}</span>
+          <h2>No key points yet</h2>
+          <p>Add content to see its most important ideas.</p>
+          <button class="btn btn--primary" data-view="upload">Add content</button>
+        </div>
+
+        <div class="keypoints-grid result-skeleton" id="keypointsSkeleton" hidden role="status" aria-label="Loading key points">
+          <div class="skeleton skeleton--card"></div>
+          <div class="skeleton skeleton--card"></div>
+          <div class="skeleton skeleton--card"></div>
+        </div>
+
+        <div class="keypoints-grid" id="keypointsGrid" hidden></div>
+      </section>
+
+      <!-- ===================== QUESTIONS ===================== -->
+      <section class="view" id="view-questions" data-view="questions" aria-labelledby="topbarTitle">
+        <div class="empty-state" id="questionsEmpty">
+          <span class="empty-state__icon">{{icon:question}}</span>
+          <h2>No questions yet</h2>
+          <p>Add content to see the questions Lumen thinks matter most.</p>
+          <button class="btn btn--primary" data-view="upload">Add content</button>
+        </div>
+
+        <div id="questionsSkeleton" class="result-skeleton" hidden role="status" aria-label="Loading questions">
+          <div class="skeleton skeleton--line w-100"></div>
+          <div class="skeleton skeleton--line w-90"></div>
+          <div class="skeleton skeleton--line w-80"></div>
+        </div>
+
+        <p class="view-intro" id="questionsIntro" hidden>Tap a question to ask the AI assistant about it.</p>
+        <ul class="questions-list" id="questionsList" data-view="ask-ai"></ul>
+      </section>
+
+      <!-- ===================== ASK AI ===================== -->
+      <section class="view" id="view-ask-ai" data-view="ask-ai" aria-labelledby="topbarTitle">
+        <div class="chat-shell">
+          <div class="chat-shell__header">
+            <div class="chat-shell__heading">
+              <span class="chat-shell__brand-icon" aria-hidden="true">{{icon:bot}}</span>
+              <div class="chat-shell__heading-copy">
+              <span class="chat-shell__eyebrow">Lesson assistant</span>
+              <h2>Ask Lumen</h2>
+              <p>Your lesson, opened up.</p>
+              </div>
+            </div>
+            <div class="chat-shell__tools">
+              <span class="chat-grounding"><i aria-hidden="true"></i> Grounded in this lesson</span>
+              <button type="button" class="btn btn--ghost" id="clearChatBtn">{{icon:trash}} Clear chat</button>
+              <button type="button" class="btn btn--danger-outline" id="deleteChatBtn">{{icon:delete}} Delete chat</button>
+            </div>
+          </div>
+
+          <div class="chat-messages" id="chatMessages" aria-live="polite">
+            <div class="chat-empty" id="chatEmptyState">
+              <span class="chat-empty__icon">{{icon:chat}}</span>
+              <strong class="chat-empty__title">What would you like to know?</strong>
+              <p>Ask a question about the lesson content.</p>
+            </div>
+          </div>
+
+          <div class="chat-composer-wrap">
+          <form class="chat-input-bar" id="chatForm">
+            <textarea
+              id="chatInput"
+              class="chat-input"
+              placeholder="Ask about this lesson…"
+              rows="1"
+              aria-label="Ask a question about this lesson"
+              disabled></textarea>
+            <button class="chat-send-btn" type="submit" id="chatSendBtn" aria-label="Send question" disabled>{{icon:send}}</button>
+          </form>
+          <p class="chat-input-hint">Enter to send · Shift + Enter for a new line</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== SETTINGS ===================== -->
+      <section class="view" id="view-settings" data-view="settings" aria-labelledby="topbarTitle">
+        <div class="card settings-card">
+          <h2>Backend connection</h2>
+          <p class="settings-card__desc">Point Lumen at your FastAPI backend. Endpoints used: <code>POST /process</code>, <code>POST /process-document</code>, <code>POST /ask/stream</code>, <code>GET /health</code>.</p>
+          <label class="field-label" for="apiBaseInput">API base URL</label>
+          <div class="field-row">
+            <input type="text" id="apiBaseInput" class="text-input" placeholder="http://localhost:8000" />
+            <button class="btn btn--primary" id="saveApiBaseBtn">Save</button>
+          </div>
+          <div class="health-row">
+            <button class="btn btn--outline" id="checkHealthBtn">{{icon:refresh}} Check connection</button>
+            <span class="health-status" id="healthStatus">
+              <span class="health-status__dot" id="healthStatusDot"></span>
+              <span id="healthStatusText">Not checked</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <h2>How processing works</h2>
+          <p class="settings-card__desc">Each file is processed once and kept on the server under a session ID. Summary, key points, questions, transcript, and chat all come from that single pass — switching tabs doesn't reprocess the content.</p>
+        </div>
+
+        <div class="card settings-card">
+          <h2>Lesson data</h2>
+          <p class="settings-card__desc">Clear the transcript, summary, key points, and chat history currently loaded in this browser.</p>
+          <button class="btn btn--danger-outline" id="clearLessonBtn">{{icon:trash}} Clear current lesson</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-stack" id="toastStack" aria-live="assertive"></div>
+
+<!-- NEW: Auth Modal -->
+<div class="modal-backdrop" id="authModal" hidden>
+  <div class="modal card">
+    <div class="modal__header">
+      <h2 id="authTitle">Welcome Back</h2>
+      <button type="button" class="icon-btn icon-btn--sm" id="closeAuthBtn" aria-label="Close sign in dialog">{{icon:close}}</button>
+    </div>
+    
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab is-active" id="tabLogin">{{icon:login}}<span>Log In</span></button>
+      <button type="button" class="auth-tab" id="tabRegister">{{icon:register}}<span>Register</span></button>
+    </div>
+
+    <form id="authForm" class="auth-form">
+      <div id="nameField" hidden>
+        <label class="field-label" for="authName">Full Name</label>
+        <input type="text" id="authName" class="text-input" placeholder="Enter You Name" autocomplete="name" maxlength="100" />
+      </div>
+      <div>
+        <label class="field-label" for="authEmail">Email</label>
+        <input type="email" id="authEmail" class="text-input" required autocomplete="email" maxlength="320" />
+      </div>
+      <div>
+        <label class="field-label" for="authPassword">Password</label>
+        <div class="password-input-wrap">
+          <input type="password" id="authPassword" class="text-input" required autocomplete="current-password" maxlength="72" />
+          <button type="button" class="password-toggle" id="toggleAuthPassword" aria-label="Show password" aria-pressed="false">
+            <span id="passwordEyeIcon">{{icon:eye_off}}</span>
+            <span id="passwordEyeOffIcon" hidden>{{icon:eye}}</span>
+          </button>
+        </div>
+      </div>
+      <p class="error-text" id="authError" hidden></p>
+      <button type="submit" class="btn btn--primary w-100 auth-submit" id="authSubmit">
+        <span class="auth-submit__icon" id="authLoginIcon">{{icon:login}}</span>
+        <span class="auth-submit__icon" id="authRegisterIcon" hidden>{{icon:register}}</span>
+        <span id="authSubmitLabel">Log In</span>
+      </button>
+    </form>
+
+    <div class="auth-divider"><span>or continue with</span></div>
+    
+    <!-- Google Auth Button Container -->
+    <div id="googleButtonContainer" class="google-btn-wrap"></div>
+    <p class="error-text" id="googleAuthStatus" role="status" hidden></p>
+  </div>
+</div>
+
+<script src="/static/js/01-icon-system.js"></script>
+<script src="/static/js/02-config-state.js"></script>
+<script src="/static/js/03-utilities.js?v=3"></script>
+<script src="/static/js/04-toasts-notifications.js"></script>
+<script src="/static/js/05-navigation.js?v=2"></script>
+<script src="/static/js/06-dropdowns.js"></script>
+<script src="/static/js/07-youtube-url-input.js?v=2"></script>
+<script src="/static/js/08-processing-pipeline.js?v=3"></script>
+<script src="/static/js/09-rendering-results.js"></script>
+<script src="/static/js/10-transcript-search.js"></script>
+<script src="/static/js/11-ask-ai-chat.js"></script>
+<script src="/static/js/12-settings.js"></script>
+<script src="/static/js/13-demo-lesson.js"></script>
+<script src="/static/js/19-theme.js"></script>
+<script src="/static/js/14-init.js"></script>
+<script src="/static/js/15-document-process.js?v=2"></script>
+<script src="/static/js/16-auth.js?v=2"></script>
+<script src="/static/js/17-recent-lesson.js"></script>
+<script src="/static/js/18-math-jax.js"></script>
+</body>
+</html>

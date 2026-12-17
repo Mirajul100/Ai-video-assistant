@@ -1,0 +1,40 @@
+/* LUMEN — AI Lesson Assistant */
+/* Section 11: SUMMARY */
+
+/* ---------------------------------------------------------------------
+   11. SUMMARY
+--------------------------------------------------------------------- */
+.summary-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.summary-card__header h2 { font-size: 19px; }
+.summary-card__actions { display: flex; gap: 8px; }
+.summary-card__text {
+  font-size: 15.5px;
+  line-height: 1.85;
+  color: var(--text);
+  max-width: 76ch;
+  max-height: calc(1.85em * 6);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.summary-card.is-expanded .summary-card__text {
+  max-height: none;
+  overflow: visible;
+}
+.summary-card__text p + p { margin-top: 0.9em; }
+.summary-card__text h3 { margin: 0.9em 0 0.35em; font-size: 1.05em; }
+.summary-card__text ul,
+.summary-card__text ol { margin: 0.5em 0; padding-left: 1.5em; }
+.summary-card__text li + li { margin-top: 0.3em; }
+.summary-card__text code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 0.9em;
+}
