@@ -24,7 +24,7 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-MODEL = os.getenv("GEMINI_MODEL1", "").strip() or "gemini-4-hydrogen"
+MODEL = os.getenv("GEMINI_MODEL1", "").strip() or "gemini-3.6-flash"
 
 GEMINI_FALLBACK_MODEL = (
     os.getenv("GEMINI_CHAT_FALLBACK_MODEL", "").strip()
